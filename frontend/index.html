@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG PDF Chatbot</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 40px 20px; }
+        .container { background: white; border-radius: 12px; padding: 32px; width: 100%; max-width: 700px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+        h1 { font-size: 24px; color: #1a1a1a; margin-bottom: 8px; }
+        p.subtitle { color: #666; font-size: 14px; margin-bottom: 28px; }
+        .section { margin-bottom: 24px; }
+        label { font-size: 13px; font-weight: 600; color: #444; display: block; margin-bottom: 8px; }
+        input[type="file"] { width: 100%; padding: 10px; border: 1.5px dashed #ccc; border-radius: 8px; font-size: 14px; cursor: pointer; }
+        button { background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 14px; cursor: pointer; margin-top: 10px; width: 100%; }
+        button:hover { background: #1d4ed8; }
+        button:disabled { background: #93c5fd; cursor: not-allowed; }
+        textarea { width: 100%; padding: 12px; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 14px; resize: vertical; min-height: 80px; margin-bottom: 10px; }
+        .answer-box { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 16px; font-size: 14px; color: #1a1a1a; line-height: 1.7; min-height: 60px; white-space: pre-wrap; }
+        .status { font-size: 13px; margin-top: 8px; padding: 8px 12px; border-radius: 6px; }
+        .status.success { background: #dcfce7; color: #166534; }
+        .status.error { background: #fee2e2; color: #991b1b; }
+        .status.loading { background: #dbeafe; color: #1e40af; }
+        hr { border: none; border-top: 1px solid #f1f5f9; margin: 24px 0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📄 RAG PDF Chatbot</h1>
+    <p class="subtitle">Upload a PDF and ask questions about its content using AI</p>
+
+    <div class="section">
+        <label>Step 1 — Upload your PDF</label>
+        <input type="file" id="pdfFile" accept=".pdf" />
+        <button id="uploadBtn" onclick="uploadPDF()">Upload & Process PDF</button>
+        <div id="uploadStatus"></div>
+    </div>
+
+    <hr>
+
+    <div class="section">
+        <label>Step 2 — Ask a question</label>
+        <textarea id="question" placeholder="e.g. What is the main topic of this document?"></textarea>
+        <button id="askBtn" onclick="askQuestion()" disabled>Ask Question</button>
+    </div>
+
+    <div class="section">
+        <label>Answer</label>
+        <div class="answer-box" id="answer">Your answer will appear here...</div>
+    </div>
+</div>
+
+<script>
+    async function uploadPDF() {
+        const file = document.getElementById('pdfFile').files[0];
+        const status = document.getElementById('uploadStatus');
+        const askBtn = document.getElementById('askBtn');
+        const uploadBtn = document.getElementById('uploadBtn');
+
+        if (!file) {
+            status.className = 'status error';
+            status.textContent = 'Please select a PDF file first.';
+            return;
+        }
+
+        uploadBtn.disabled = true;
+        status.className = 'status loading';
+        status.textContent = 'Processing PDF... this may take a moment.';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            status.className = 'status success';
+            status.textContent = `✓ ${data.message} — ${data.chunks} chunks created.`;
+            askBtn.disabled = false;
+        } catch (error) {
+            status.className = 'status error';
+            status.textContent = 'Upload failed. Make sure the server is running.';
+        }
+
+        uploadBtn.disabled = false;
+    }
+
+    async function askQuestion() {
+        const question = document.getElementById('question').value.trim();
+        const answerBox = document.getElementById('answer');
+        const askBtn = document.getElementById('askBtn');
+
+        if (!question) {
+            answerBox.textContent = 'Please type a question first.';
+            return;
+        }
+
+        askBtn.disabled = true;
+        answerBox.textContent = 'Thinking...';
+
+        try {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: question })
+            });
+            const data = await response.json();
+            answerBox.textContent = data.answer;
+        } catch (error) {
+            answerBox.textContent = 'Something went wrong. Please try again.';
+        }
+
+        askBtn.disabled = false;
+    }
+</script>
+</body>
+</html>
